@@ -1,6 +1,4 @@
 
-    }
-}
 package com.mahmudfarhad.chatyantitheft
 
 import android.app.Activity
