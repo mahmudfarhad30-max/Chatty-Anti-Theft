@@ -1,4 +1,3 @@
-
 package com.mahmudfarhad.chatyantitheft
 
 import android.app.Activity
@@ -10,6 +9,7 @@ import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
@@ -23,7 +23,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             updateAdminStatus()
             if (result.resultCode == Activity.RESULT_OK) {
-                statusText.text = "Chaty Anti-Theft\nStep 2: Device Admin Active"
+                statusText.text = "Chaty Anti-Theft\nStep 3: Device Admin Active (Ready to Lock)"
             }
         }
 
@@ -61,8 +61,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val lockNowButton = Button(this).apply {
+            text = "Test Lock Screen Now"
+            setOnClickListener {
+                if (dpm.isAdminActive(adminComponent)) {
+                    dpm.lockNow()
+                } else {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Please enable Device Admin first.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
         layout.addView(statusText)
         layout.addView(toggleButton)
+        layout.addView(lockNowButton)
         setContentView(layout)
 
         updateAdminStatus()
@@ -71,9 +87,9 @@ class MainActivity : AppCompatActivity() {
     private fun updateAdminStatus() {
         val active = dpm.isAdminActive(adminComponent)
         statusText.text = if (active) {
-            "Chaty Anti-Theft\nStep 2: Device Admin Active"
+            "Chaty Anti-Theft\nStep 3: Device Admin Active (Ready to Lock)"
         } else {
-            "Chaty Anti-Theft\nStep 2: Device Admin Inactive"
+            "Chaty Anti-Theft\nStep 3: Device Admin Inactive"
         }
     }
 }
