@@ -18,7 +18,7 @@
 
         <receiver
             android:name=".AntiTheftDeviceAdminReceiver"
-            android:description="Chaty Anti-Theft security receiver" 
+            android:description="@string/admin_receiver_description"
             android:exported="true"
             android:label="Chaty Anti-Theft Admin"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
