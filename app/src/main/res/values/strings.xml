@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chaty Anti-Theft</string>
+    <string name="admin_receiver_description">Chaty Anti-Theft security receiver</string>
+</resources>
