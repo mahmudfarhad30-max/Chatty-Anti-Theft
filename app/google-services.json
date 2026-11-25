@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1084879295419",
+    "project_id": "my-chat-app-d09ca",
+    "storage_bucket": "my-chat-app-d09ca.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1084879295419:android:89dbe32d872c9717c72a9e",
+        "android_client_info": {
+          "package_name": "com.mahmudfarhad.chatyantitheft"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgcObwGyXGNuI3gs9XNO4vi6w3s2Trrpg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
