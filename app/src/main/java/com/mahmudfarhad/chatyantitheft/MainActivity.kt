@@ -485,7 +485,6 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
             .show()
-    }
 
     private fun showTargetCredentialsDialog() {
         val box = LinearLayout(this).apply {
