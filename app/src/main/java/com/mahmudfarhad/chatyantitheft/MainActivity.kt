@@ -77,7 +77,10 @@ class MainActivity : AppCompatActivity() {
             !savedRemoteUid.isNullOrBlank() &&
             System.currentTimeMillis() < remoteSessionExpiryMs
     }
-
+    
+    private fun onRemotePanelClosed() {
+        clearRemoteSession()
+    }
     private fun saveRemoteSession(email: String, uid: String) {
         savedRemoteEmail = email.trim()
         savedRemoteUid = uid
@@ -85,10 +88,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearRemoteSession() {
+          
+    }
         savedRemoteEmail = null
         savedRemoteUid = null
         remoteSessionExpiryMs = 0L
     }
+          private fun sendRemoteCommandToTarget(targetUid: String, commandKey: String, statusMessage: String) {
+        val cmdRef = FirebaseDatabase.getInstance()
+            .getReference("users")
+            .child(targetUid)
+            .child("commands")
+            .child(commandKey)
+
+        cmdRef.setValue(true)
+            .addOnSuccessListener {
+                Toast.makeText(this, statusMessage, Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(this, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
+            }
+    }
+    
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
     }
@@ -584,25 +605,18 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        AlertDialog.Builder(this)
+                val dialog = AlertDialog.Builder(this)
             .setTitle("Remote Control প্যানেল")
             .setView(infoView)
-            .setPositiveButton("RING ALARM") { _, _ ->
-                targetRef.child("commands").child("alarm").setValue(true)
-                Toast.makeText(this, "$targetEmail ফোনে অ্যালার্ম কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
-            }
-            .setNeutralButton("TRACK LOCATION") { _, _ ->
-                targetRef.child("commands").child("locate").setValue(true)
-                Toast.makeText(this, "লোকেশন আপডেট কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
-                if (remoteLat != null && remoteLng != null) {
-                    openInGoogleMaps(remoteLat!!, remoteLng!!)
-                }
-            }
-            .setNegativeButton("LOCK PHONE") { _, _ ->
-                targetRef.child("commands").child("lock").setValue(true)
-                Toast.makeText(this, "লক কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
-            }
-            .show()
+            .setPositiveButton("RING ALARM", null)
+            .setNeutralButton("TRACK LOCATION", null)
+            .setNegativeButton("LOCK PHONE", null)
+            .create()
+
+        dialog.setOnDismissListener {
+            onRemotePanelClosed()
+        }
+        dialog.show()
     }
 
     private fun setupFirebaseForUser(uid: String, email: String) {
