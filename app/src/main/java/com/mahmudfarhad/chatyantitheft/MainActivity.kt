@@ -500,29 +500,46 @@ class MainActivity : AppCompatActivity() {
             setText(savedEmail)
         }
 
-        val passRow = LinearLayout(this).apply {
+                val passRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val passInput = EditText(this).apply {
             hint = "ওই অ্যাকাউন্টের পাসওয়ার্ড দিন"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
         }
 
         var isPasswordVisible = false
         val eyeButton = Button(this).apply {
-            text = "👁"
-            textSize = 16f
+            text = "Show"
+            textSize = 13f
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             setOnClickListener {
                 isPasswordVisible = !isPasswordVisible
                 if (isPasswordVisible) {
-                    passInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                    text = "🙈"
+                    passInput.inputType =
+                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    text = "Hide"
                 } else {
-                    passInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    text = "👁"
+                    passInput.inputType =
+                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    text = "Show"
                 }
                 passInput.setSelection(passInput.text.length)
             }
