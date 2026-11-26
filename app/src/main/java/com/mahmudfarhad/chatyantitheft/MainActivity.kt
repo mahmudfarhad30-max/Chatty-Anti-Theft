@@ -1,3 +1,4 @@
+
 package com.mahmudfarhad.chatyantitheft
 
 import android.Manifest
@@ -534,7 +535,7 @@ class MainActivity : AppCompatActivity() {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val lat = snapshot.child("latitude").getValue(Double::class.java)
                 val lng = snapshot.child("longitude").getValue(Double::class.java)
-                val model = snapshot.parent?.child("device")?.child("model")?.getValue(String::class.java)
+                val model = snapshot.ref.parent?.child("device")?.child("model")?.getValue(String::class.java)
                     ?: "অজানা ডিভাইস"
 
                 if (lat != null && lng != null) {
@@ -844,3 +845,4 @@ class MainActivity : AppCompatActivity() {
         stopAlarmForceInternal()
         super.onDestroy()
     }
+}
