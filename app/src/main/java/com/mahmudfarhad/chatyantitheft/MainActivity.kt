@@ -5,10 +5,15 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothServerSocket
+import android.bluetooth.BluetoothSocket
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -30,12 +35,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.UUID
+import kotlin.concurrent.thread
+import kotlin.math.pow
 
 class MainActivity : AppCompatActivity() {
 
@@ -52,6 +63,11 @@ class MainActivity : AppCompatActivity() {
     private var isAlarmPlaying = false
     private var lastLat: Double? = null
     private var lastLng: Double? = null
+
+    private val btUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    private var serverSocket: BluetoothServerSocket? = null
+    private var listeningBluetooth = false
+    private var scanReceiverRegistered = false
 
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
@@ -80,6 +96,33 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             showBluetoothPanel()
         }
+
+    private val btScanReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == BluetoothDevice.ACTION_FOUND) {
+                val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                }
+                val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
+                if (device != null && rssi != Short.MIN_VALUE.toInt()) {
+                    val name = try {
+                        device.name ?: "Unnamed"
+                    } catch (_: SecurityException) {
+                        "Device"
+                    }
+                    val dist = estimateDistanceMeters(rssi)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "BT: $name | Signal: ${rssi}dBm | আনুমানিক দূরত্ব: ~${dist}m",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val bluetoothOptionButton = Button(this).apply {
-            text = "BLUETOOTH OPTION (STATUS & PAIRED DEVICES)"
+            text = "BLUETOOTH OPTION (ALARM / RANGE / PAIRED)"
             setOnClickListener {
                 checkBluetoothPermissionsAndOpen()
             }
@@ -223,12 +266,103 @@ class MainActivity : AppCompatActivity() {
         setContentView(scrollView)
 
         updateAdminStatus()
+        startBluetoothAlarmServer()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
     }
 
+    private fun estimateDistanceMeters(rssi: Int): Double {
+        val txPower = -59.0
+        if (rssi == 0) return -1.0
+        val ratio = (txPower - rssi) / 20.0
+        return Math.round(10.0.pow(ratio) * 10.0) / 10.0
+    }
+
+    private fun startBluetoothAlarmServer() {
+        if (listeningBluetooth) return
+        listeningBluetooth = true
+        thread {
+            try {
+                val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+                serverSocket = adapter?.listenUsingRfcommWithServiceRecord("ChatyAntiTheftBT", btUuid)
+                while (listeningBluetooth) {
+                    val socket: BluetoothSocket? = serverSocket?.accept()
+                    socket?.let { handleIncomingBtSocket(it) }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun handleIncomingBtSocket(socket: BluetoothSocket) {
+        thread {
+            try {
+                val input: InputStream = socket.inputStream
+                val buffer = ByteArray(1024)
+                val bytes = input.read(buffer)
+                if (bytes > 0) {
+                    val msg = String(buffer, 0, bytes).trim()
+                    if (msg == "ALARM_ON") {
+                        runOnUiThread { startAlarm() }
+                    }
+                }
+                socket.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun sendBluetoothAlarm(device: BluetoothDevice) {
+        thread {
+            var socket: BluetoothSocket? = null
+            try {
+                socket = device.createRfcommSocketToServiceRecord(btUuid)
+                socket.connect()
+                val out: OutputStream = socket.outputStream
+                out.write("ALARM_ON".toByteArray())
+                out.flush()
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "ব্লুটুথ দিয়ে অ্যালার্ম সিগন্যাল পাঠানো হয়েছে (ডাটা ছাড়াই)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        "ব্লুটুথ কানেক্ট হয়নি (রেঞ্জে থাকা ও পেয়ারিং চেক করুন): ${e.localizedMessage}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } finally {
+                try {
+                    socket?.close()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    private fun startBluetoothSignalScan(adapter: BluetoothAdapter) {
+        try {
+            if (!scanReceiverRegistered) {
+                registerReceiver(btScanReceiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+                scanReceiverRegistered = true
+            }
+            if (adapter.isDiscovering) {
+                adapter.cancelDiscovery()
+            }
+            adapter.startDiscovery()
+            Toast.makeText(this, "কাছাকাছি ব্লুটুথ সিগন্যাল ও দূরত্ব স্ক্যান হচ্ছে...", Toast.LENGTH_SHORT).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "ব্লুটুথ স্ক্যান পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun checkBluetoothPermissionsAndOpen() {
+        val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val needed = mutableListOf<String>()
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
                 != PackageManager.PERMISSION_GRANTED
             ) {
@@ -239,10 +373,17 @@ class MainActivity : AppCompatActivity() {
             ) {
                 needed.add(Manifest.permission.BLUETOOTH_SCAN)
             }
-            if (needed.isNotEmpty()) {
-                bluetoothPermissionLauncher.launch(needed.toTypedArray())
-                return
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
             }
+        }
+
+        if (needed.isNotEmpty()) {
+            bluetoothPermissionLauncher.launch(needed.toTypedArray())
+            return
         }
         showBluetoothPanel()
     }
@@ -257,37 +398,51 @@ class MainActivity : AppCompatActivity() {
         }
 
         val stateText = if (adapter.isEnabled) "চালু (ON)" else "বন্ধ (OFF)"
-        val pairedListText = try {
+        val bondedList: List<BluetoothDevice> = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
                 != PackageManager.PERMISSION_GRANTED
             ) {
-                "পেয়ার করা ডিভাইস দেখতে ব্লুটুথ পারমিশন দিন।"
+                emptyList()
             } else {
-                val bonded = adapter.bondedDevices
-                if (bonded.isNullOrEmpty()) {
-                    "কোনো পেয়ার করা ডিভাইস নেই।"
-                } else {
-                    bonded.joinToString("\n") { dev -> "• ${dev.name ?: "Unnamed"} (${dev.address})" }
-                }
+                adapter.bondedDevices?.toList() ?: emptyList()
             }
         } catch (_: SecurityException) {
-            "ব্লুটুথ তালিকা পড়ার পারমিশন নেই।"
+            emptyList()
+        }
+
+        val pairedText = if (bondedList.isEmpty()) {
+            "কোনো পেয়ার করা ডিভাইস নেই।"
+        } else {
+            bondedList.joinToString("\n") { dev ->
+                val name = try { dev.name ?: "Unnamed" } catch (_: SecurityException) { "Device" }
+                "• $name (${dev.address})"
+            }
         }
 
         val infoView = TextView(this).apply {
-            text = "ব্লুটুথ স্ট্যাটাস: $stateText\n\nপেয়ার করা ডিভাইসসমূহ:\n$pairedListText"
+            text = "ব্লুটুথ স্ট্যাটাস: $stateText\n\nপেয়ার করা ডিভাইসসমূহ:\n$pairedText"
             setPadding(48, 24, 48, 24)
             textSize = 14f
         }
 
         AlertDialog.Builder(this)
-            .setTitle("ব্লুটুথ কন্ট্রোল")
+            .setTitle("ব্লুটুথ কন্ট্রোল (অফলাইন অ্যালার্ম ও সিগন্যাল)")
             .setView(infoView)
-            .setPositiveButton("BLUETOOTH SETTINGS") { _, _ ->
+            .setPositiveButton("BT ALARM (PAIRED)") { _, _ ->
+                val firstDevice = bondedList.firstOrNull()
+                if (firstDevice != null) {
+                    sendBluetoothAlarm(firstDevice)
+                } else {
+                    Toast.makeText(this, "আগে অন্য ফোন ব্লুটুথে পেয়ার করুন", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("SCAN RANGE / RSSI") { _, _ ->
+                startBluetoothSignalScan(adapter)
+            }
+            .setNegativeButton("BT SETTINGS") { _, _ ->
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
-            .setNegativeButton("বন্ধ করুন", null)
             .show()
     }
 
@@ -335,12 +490,12 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "অ্যাকাউন্ট যাচাই করা হচ্ছে...", Toast.LENGTH_SHORT).show()
 
         val secondaryAuth = try {
-            val existing = com.google.firebase.FirebaseApp.getInstance("remote_check")
+            val existing = FirebaseApp.getInstance("remote_check")
             FirebaseAuth.getInstance(existing)
         } catch (_: Exception) {
-            val app = com.google.firebase.FirebaseApp.initializeApp(
+            val app = FirebaseApp.initializeApp(
                 applicationContext,
-                com.google.firebase.FirebaseApp.getInstance().options,
+                FirebaseApp.getInstance().options,
                 "remote_check"
             )
             FirebaseAuth.getInstance(app)
@@ -671,10 +826,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        listeningBluetooth = false
+        try {
+            serverSocket?.close()
+        } catch (_: Exception) {
+        }
+        if (scanReceiverRegistered) {
+            try {
+                unregisterReceiver(btScanReceiver)
+            } catch (_: Exception) {
+            }
+            scanReceiverRegistered = false
+        }
         commandsListener?.let { listener ->
             userRef?.child("commands")?.removeEventListener(listener)
         }
         stopAlarmForceInternal()
         super.onDestroy()
     }
-}
