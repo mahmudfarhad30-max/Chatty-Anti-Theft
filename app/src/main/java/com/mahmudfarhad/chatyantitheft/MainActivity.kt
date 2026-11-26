@@ -68,6 +68,10 @@ class MainActivity : AppCompatActivity() {
     private var serverSocket: BluetoothServerSocket? = null
     private var listeningBluetooth = false
     private var scanReceiverRegistered = false
+    private val remoteSessionDurationMs = 10 * 60 * 1000L
+    private var savedRemoteEmail: String? = null
+    private var savedRemoteUid: String? = null
+    private var remoteSessionExpiryMs: Long = 0L
 
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
