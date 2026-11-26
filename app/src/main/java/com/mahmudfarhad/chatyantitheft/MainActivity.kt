@@ -615,7 +615,6 @@ class MainActivity : AppCompatActivity() {
             onRemotePanelClosed()
         }
         dialog.show()
-    }
 
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
             sendRemoteCommandToTarget(
