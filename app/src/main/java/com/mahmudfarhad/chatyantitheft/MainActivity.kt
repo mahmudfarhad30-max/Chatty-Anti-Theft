@@ -486,24 +486,54 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
     private fun showTargetCredentialsDialog() {
+        
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 20, 40, 10)
         }
 
+        val savedEmail = prefs.getString("saved_target_email", "") ?: ""
+
         val emailInput = EditText(this).apply {
             hint = "টার্গেট ফোনের জিমেইল / ইমেইল দিন"
             inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setText(savedEmail)
+        }
+
+        val passRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
         }
 
         val passInput = EditText(this).apply {
             hint = "ওই অ্যাকাউন্টের পাসওয়ার্ড দিন"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        box.addView(emailInput)
-        box.addView(passInput)
+        var isPasswordVisible = false
+        val eyeButton = Button(this).apply {
+            text = "👁"
+            textSize = 16f
+            setOnClickListener {
+                isPasswordVisible = !isPasswordVisible
+                if (isPasswordVisible) {
+                    passInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    text = "🙈"
+                } else {
+                    passInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    text = "👁"
+                }
+                passInput.setSelection(passInput.text.length)
+            }
+        }
 
+        passRow.addView(passInput)
+        passRow.addView(eyeButton)
+
+        box.addView(emailInput)
+        box.addView(passRow)
+        
         AlertDialog.Builder(this)
             .setTitle("Remote Control লগইন")
             .setMessage("যে মোবাইলটি ট্র্যাক বা অ্যালার্ম বাজাতে চান, তার জিমেইল ও পাসওয়ার্ড দিন।")
@@ -518,6 +548,7 @@ class MainActivity : AppCompatActivity() {
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
+                    prefs.edit().putString("saved_target_email", targetEmail).apply()
                     verifyAndOpenRemotePanel(targetEmail, targetPass)
                 }
             }
