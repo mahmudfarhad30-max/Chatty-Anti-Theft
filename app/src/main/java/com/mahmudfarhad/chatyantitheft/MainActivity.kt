@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -16,6 +18,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.widget.Button
 import android.widget.EditText
@@ -73,6 +76,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    private val bluetoothPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+            showBluetoothPanel()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -102,6 +110,20 @@ class MainActivity : AppCompatActivity() {
             text = "লোকেশন: এখনো আপডেট হয়নি"
             textSize = 15f
             setPadding(0, 16, 0, 24)
+        }
+
+        val remoteOptionButton = Button(this).apply {
+            text = "REMOTE CONTROL (TRACK / ALARM BY EMAIL)"
+            setOnClickListener {
+                showTargetCredentialsDialog()
+            }
+        }
+
+        val bluetoothOptionButton = Button(this).apply {
+            text = "BLUETOOTH OPTION (STATUS & PAIRED DEVICES)"
+            setOnClickListener {
+                checkBluetoothPermissionsAndOpen()
+            }
         }
 
         val toggleButton = Button(this).apply {
@@ -185,6 +207,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         layout.addView(statusText)
+        layout.addView(remoteOptionButton)
+        layout.addView(bluetoothOptionButton)
         layout.addView(toggleButton)
         layout.addView(lockNowButton)
         layout.addView(testAlarmButton)
@@ -200,6 +224,197 @@ class MainActivity : AppCompatActivity() {
 
         updateAdminStatus()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
+    }
+
+    private fun checkBluetoothPermissionsAndOpen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val needed = mutableListOf<String>()
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+            if (needed.isNotEmpty()) {
+                bluetoothPermissionLauncher.launch(needed.toTypedArray())
+                return
+            }
+        }
+        showBluetoothPanel()
+    }
+
+    private fun showBluetoothPanel() {
+        val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val adapter: BluetoothAdapter? = btManager?.adapter
+
+        if (adapter == null) {
+            Toast.makeText(this, "এই ডিভাইসে ব্লুটুথ সাপোর্ট নেই", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val stateText = if (adapter.isEnabled) "চালু (ON)" else "বন্ধ (OFF)"
+        val pairedListText = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                "পেয়ার করা ডিভাইস দেখতে ব্লুটুথ পারমিশন দিন।"
+            } else {
+                val bonded = adapter.bondedDevices
+                if (bonded.isNullOrEmpty()) {
+                    "কোনো পেয়ার করা ডিভাইস নেই।"
+                } else {
+                    bonded.joinToString("\n") { dev -> "• ${dev.name ?: "Unnamed"} (${dev.address})" }
+                }
+            }
+        } catch (_: SecurityException) {
+            "ব্লুটুথ তালিকা পড়ার পারমিশন নেই।"
+        }
+
+        val infoView = TextView(this).apply {
+            text = "ব্লুটুথ স্ট্যাটাস: $stateText\n\nপেয়ার করা ডিভাইসসমূহ:\n$pairedListText"
+            setPadding(48, 24, 48, 24)
+            textSize = 14f
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("ব্লুটুথ কন্ট্রোল")
+            .setView(infoView)
+            .setPositiveButton("BLUETOOTH SETTINGS") { _, _ ->
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+            .setNegativeButton("বন্ধ করুন", null)
+            .show()
+    }
+
+    private fun showTargetCredentialsDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 20, 40, 10)
+        }
+
+        val emailInput = EditText(this).apply {
+            hint = "টার্গেট ফোনের জিমেইল / ইমেইল দিন"
+            inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+
+        val passInput = EditText(this).apply {
+            hint = "ওই অ্যাকাউন্টের পাসওয়ার্ড দিন"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+
+        box.addView(emailInput)
+        box.addView(passInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("Remote Control লগইন")
+            .setMessage("যে মোবাইলটি ট্র্যাক বা অ্যালার্ম বাজাতে চান, তার জিমেইল ও পাসওয়ার্ড দিন।")
+            .setView(box)
+            .setPositiveButton("কানেক্ট করুন") { _, _ ->
+                val targetEmail = emailInput.text.toString().trim()
+                val targetPass = passInput.text.toString().trim()
+                if (targetEmail.isEmpty() || targetPass.length < 6) {
+                    Toast.makeText(
+                        this,
+                        "সঠিক ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    verifyAndOpenRemotePanel(targetEmail, targetPass)
+                }
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    private fun verifyAndOpenRemotePanel(targetEmail: String, targetPass: String) {
+        Toast.makeText(this, "অ্যাকাউন্ট যাচাই করা হচ্ছে...", Toast.LENGTH_SHORT).show()
+
+        val secondaryAuth = try {
+            val existing = com.google.firebase.FirebaseApp.getInstance("remote_check")
+            FirebaseAuth.getInstance(existing)
+        } catch (_: Exception) {
+            val app = com.google.firebase.FirebaseApp.initializeApp(
+                applicationContext,
+                com.google.firebase.FirebaseApp.getInstance().options,
+                "remote_check"
+            )
+            FirebaseAuth.getInstance(app)
+        }
+
+        secondaryAuth.signInWithEmailAndPassword(targetEmail, targetPass)
+            .addOnSuccessListener { result ->
+                val targetUid = result.user?.uid
+                if (targetUid != null) {
+                    showRemoteActionPanel(targetEmail, targetUid)
+                } else {
+                    Toast.makeText(this, "UID পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .addOnFailureListener { e ->
+                Toast.makeText(
+                    this,
+                    "ভুল জিমেইল বা পাসওয়ার্ড: ${e.localizedMessage}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+    }
+
+    private fun showRemoteActionPanel(targetEmail: String, targetUid: String) {
+        val targetRef = FirebaseDatabase.getInstance().getReference("users").child(targetUid)
+        val infoView = TextView(this).apply {
+            text = "টার্গেট: $targetEmail\nলোকেশন লোড হচ্ছে..."
+            setPadding(48, 24, 48, 24)
+            textSize = 15f
+        }
+
+        var remoteLat: Double? = null
+        var remoteLng: Double? = null
+
+        targetRef.child("location").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val lat = snapshot.child("latitude").getValue(Double::class.java)
+                val lng = snapshot.child("longitude").getValue(Double::class.java)
+                val model = snapshot.parent?.child("device")?.child("model")?.getValue(String::class.java)
+                    ?: "অজানা ডিভাইস"
+
+                if (lat != null && lng != null) {
+                    remoteLat = lat
+                    remoteLng = lng
+                    infoView.text = "টার্গেট: $targetEmail ($model)\nLat: $lat\nLng: $lng"
+                } else {
+                    infoView.text = "টার্গেট: $targetEmail ($model)\nলোকেশন এখনো আসেনি—'TRACK LOCATION' চাপুন।"
+                }
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                infoView.text = "টার্গেট: $targetEmail\nডেটা পড়া যাচ্ছে না: ${error.message}"
+            }
+        })
+
+        AlertDialog.Builder(this)
+            .setTitle("Remote Control প্যানেল")
+            .setView(infoView)
+            .setPositiveButton("RING ALARM") { _, _ ->
+                targetRef.child("commands").child("alarm").setValue(true)
+                Toast.makeText(this, "$targetEmail ফোনে অ্যালার্ম কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("TRACK LOCATION") { _, _ ->
+                targetRef.child("commands").child("locate").setValue(true)
+                Toast.makeText(this, "লোকেশন আপডেট কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
+                if (remoteLat != null && remoteLng != null) {
+                    openInGoogleMaps(remoteLat!!, remoteLng!!)
+                }
+            }
+            .setNegativeButton("LOCK PHONE") { _, _ ->
+                targetRef.child("commands").child("lock").setValue(true)
+                Toast.makeText(this, "লক কমান্ড পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+            .show()
     }
 
     private fun setupFirebaseForUser(uid: String, email: String) {
@@ -244,7 +459,6 @@ class MainActivity : AppCompatActivity() {
                 if (shouldAlarm) {
                     startAlarm()
                 } else if (isAlarmPlaying) {
-                    // ডাটাবেজে alarm false থাকলেও পাসওয়ার্ড ছাড়া বন্ধ হবে না; বরং alarm আবার true করে সুরক্ষিত রাখা হবে
                     Toast.makeText(
                         this@MainActivity,
                         "অ্যালার্ম বন্ধ করতে পাসওয়ার্ড দিন!",
