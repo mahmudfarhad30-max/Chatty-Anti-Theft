@@ -72,7 +72,23 @@ class MainActivity : AppCompatActivity() {
     private var savedRemoteEmail: String? = null
     private var savedRemoteUid: String? = null
     private var remoteSessionExpiryMs: Long = 0L
+    private fun hasActiveRemoteSession(): Boolean {
+        return !savedRemoteEmail.isNullOrBlank() &&
+            !savedRemoteUid.isNullOrBlank() &&
+            System.currentTimeMillis() < remoteSessionExpiryMs
+    }
 
+    private fun saveRemoteSession(email: String, uid: String) {
+        savedRemoteEmail = email.trim()
+        savedRemoteUid = uid
+        remoteSessionExpiryMs = System.currentTimeMillis() + remoteSessionDurationMs
+    }
+
+    private fun clearRemoteSession() {
+        savedRemoteEmail = null
+        savedRemoteUid = null
+        remoteSessionExpiryMs = 0L
+    }
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
     }
