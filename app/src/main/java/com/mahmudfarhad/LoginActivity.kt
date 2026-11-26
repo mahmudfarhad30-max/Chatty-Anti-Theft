@@ -17,6 +17,10 @@ class LoginActivity : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
 
+    private val prefs by lazy {
+        getSharedPreferences("chaty_antitheft_prefs", MODE_PRIVATE)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -43,11 +47,23 @@ class LoginActivity : AppCompatActivity() {
             setPadding(0, 0, 0, 36)
         }
 
+        val savedEmail = prefs.getString("saved_login_email", "") ?: ""
+
         val emailInput = EditText(this).apply {
             hint = "জিমেইল / ইমেইল দিন"
+            setText(savedEmail)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(24, 24, 24, 24)
+        }
+
+        val passRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val passwordInput = EditText(this).apply {
@@ -57,7 +73,41 @@ class LoginActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(24, 24, 24, 24)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
         }
+
+        var isPassVisible = false
+        val togglePassBtn = Button(this).apply {
+            text = "Show"
+            textSize = 13f
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(24, 12, 24, 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener {
+                isPassVisible = !isPassVisible
+                if (isPassVisible) {
+                    passwordInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    text = "Hide"
+                } else {
+                    passwordInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    text = "Show"
+                }
+                passwordInput.setSelection(passwordInput.text.length)
+            }
+        }
+
+        passRow.addView(passwordInput)
+        passRow.addView(togglePassBtn)
 
         val loginBtn = Button(this).apply {
             text = "লগইন করুন"
@@ -76,7 +126,7 @@ class LoginActivity : AppCompatActivity() {
 
         rootLayout.addView(titleText)
         rootLayout.addView(emailInput)
-        rootLayout.addView(passwordInput)
+        rootLayout.addView(passRow)
         rootLayout.addView(loginBtn)
         rootLayout.addView(signupBtn)
         rootLayout.addView(statusText)
@@ -91,6 +141,7 @@ class LoginActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            prefs.edit().putString("saved_login_email", email).apply()
             statusText.text = "লগইন হচ্ছে..."
             auth.signInWithEmailAndPassword(email, password)
                 .addOnSuccessListener { result ->
@@ -112,6 +163,7 @@ class LoginActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            prefs.edit().putString("saved_login_email", email).apply()
             statusText.text = "অ্যাকাউন্ট তৈরি হচ্ছে..."
             auth.createUserWithEmailAndPassword(email, password)
                 .addOnSuccessListener { result ->
