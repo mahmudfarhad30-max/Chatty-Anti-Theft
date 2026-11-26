@@ -1,4 +1,3 @@
-
 package com.mahmudfarhad.chatyantitheft
 
 import android.Manifest
@@ -530,20 +529,33 @@ class MainActivity : AppCompatActivity() {
 
         var remoteLat: Double? = null
         var remoteLng: Double? = null
+        var deviceModel = "অজানা ডিভাইস"
+
+        targetRef.child("device").child("model").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val modelVal = snapshot.getValue(String::class.java)
+                if (!modelVal.isNullOrBlank()) {
+                    deviceModel = modelVal
+                }
+                val latText = remoteLat?.toString() ?: "নেই"
+                val lngText = remoteLng?.toString() ?: "নেই"
+                infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nLat: $latText\nLng: $lngText"
+            }
+
+            override fun onCancelled(error: DatabaseError) {}
+        })
 
         targetRef.child("location").addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val lat = snapshot.child("latitude").getValue(Double::class.java)
                 val lng = snapshot.child("longitude").getValue(Double::class.java)
-                val model = snapshot.ref.parent?.child("device")?.child("model")?.getValue(String::class.java)
-                    ?: "অজানা ডিভাইস"
 
                 if (lat != null && lng != null) {
                     remoteLat = lat
                     remoteLng = lng
-                    infoView.text = "টার্গেট: $targetEmail ($model)\nLat: $lat\nLng: $lng"
+                    infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nLat: $lat\nLng: $lng"
                 } else {
-                    infoView.text = "টার্গেট: $targetEmail ($model)\nলোকেশন এখনো আসেনি—'TRACK LOCATION' চাপুন।"
+                    infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nলোকেশন এখনো আসেনি—'TRACK LOCATION' চাপুন।"
                 }
             }
 
