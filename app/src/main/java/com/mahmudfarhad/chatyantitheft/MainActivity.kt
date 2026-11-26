@@ -89,7 +89,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearRemoteSession() {
           
-    }
         savedRemoteEmail = null
         savedRemoteUid = null
         remoteSessionExpiryMs = 0L
@@ -485,7 +484,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
             .show()
-
+    }
     private fun showTargetCredentialsDialog() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
