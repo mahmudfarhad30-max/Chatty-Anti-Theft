@@ -617,6 +617,32 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            sendRemoteCommandToTarget(
+                targetUid = targetUid,
+                commandKey = "alarm",
+                statusMessage = "$targetEmail ফোনে অ্যালার্ম কমান্ড পাঠানো হয়েছে"
+            )
+        }
+
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+            sendRemoteCommandToTarget(
+                targetUid = targetUid,
+                commandKey = "locate",
+                statusMessage = "লোকেশন আপডেট কমান্ড পাঠানো হয়েছে"
+            )
+            if (remoteLat != null && remoteLng != null) {
+                openInGoogleMaps(remoteLat!!, remoteLng!!)
+            }
+        }
+
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnClickListener {
+            sendRemoteCommandToTarget(
+                targetUid = targetUid,
+                commandKey = "lock",
+                statusMessage = "লক কমান্ড পাঠানো হয়েছে"
+            )
+        }
     private fun setupFirebaseForUser(uid: String, email: String) {
         val db = FirebaseDatabase.getInstance()
         val ref = db.getReference("users").child(uid)
