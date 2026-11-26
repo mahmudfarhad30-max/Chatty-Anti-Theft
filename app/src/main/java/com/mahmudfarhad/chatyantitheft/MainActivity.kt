@@ -642,6 +642,8 @@ class MainActivity : AppCompatActivity() {
                 statusMessage = "লক কমান্ড পাঠানো হয়েছে"
             )
         }
+
+    }
     private fun setupFirebaseForUser(uid: String, email: String) {
         val db = FirebaseDatabase.getInstance()
         val ref = db.getReference("users").child(uid)
