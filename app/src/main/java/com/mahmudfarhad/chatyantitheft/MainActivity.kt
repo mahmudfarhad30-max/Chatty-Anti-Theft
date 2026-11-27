@@ -68,19 +68,22 @@ class MainActivity : AppCompatActivity() {
     private var serverSocket: BluetoothServerSocket? = null
     private var listeningBluetooth = false
     private var scanReceiverRegistered = false
+
     private val remoteSessionDurationMs = 10 * 60 * 1000L
     private var savedRemoteEmail: String? = null
     private var savedRemoteUid: String? = null
     private var remoteSessionExpiryMs: Long = 0L
+
     private fun hasActiveRemoteSession(): Boolean {
         return !savedRemoteEmail.isNullOrBlank() &&
             !savedRemoteUid.isNullOrBlank() &&
             System.currentTimeMillis() < remoteSessionExpiryMs
     }
-    
+
     private fun onRemotePanelClosed() {
         clearRemoteSession()
     }
+
     private fun saveRemoteSession(email: String, uid: String) {
         savedRemoteEmail = email.trim()
         savedRemoteUid = uid
@@ -88,12 +91,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearRemoteSession() {
-          
         savedRemoteEmail = null
         savedRemoteUid = null
         remoteSessionExpiryMs = 0L
     }
-          private fun sendRemoteCommandToTarget(targetUid: String, commandKey: String, statusMessage: String) {
+
+    private fun sendRemoteCommandToTarget(targetUid: String, commandKey: String, statusMessage: String) {
         val cmdRef = FirebaseDatabase.getInstance()
             .getReference("users")
             .child(targetUid)
@@ -108,7 +111,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
             }
     }
-    
+
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
     }
@@ -485,11 +488,15 @@ class MainActivity : AppCompatActivity() {
             }
             .show()
     }
+
     private fun showTargetCredentialsDialog() {
-        
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(40, 20, 40, 10)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         val savedEmail = prefs.getString("saved_target_email", "") ?: ""
@@ -498,9 +505,13 @@ class MainActivity : AppCompatActivity() {
             hint = "টার্গেট ফোনের জিমেইল / ইমেইল দিন"
             inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             setText(savedEmail)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
-                val passRow = LinearLayout(this).apply {
+        val passRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -550,7 +561,7 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(emailInput)
         box.addView(passRow)
-        
+
         AlertDialog.Builder(this)
             .setTitle("Remote Control লগইন")
             .setMessage("যে মোবাইলটি ট্র্যাক বা অ্যালার্ম বাজাতে চান, তার জিমেইল ও পাসওয়ার্ড দিন।")
@@ -592,6 +603,7 @@ class MainActivity : AppCompatActivity() {
             .addOnSuccessListener { result ->
                 val targetUid = result.user?.uid
                 if (targetUid != null) {
+                    saveRemoteSession(targetEmail, targetUid)
                     showRemoteActionPanel(targetEmail, targetUid)
                 } else {
                     Toast.makeText(this, "UID পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
@@ -651,7 +663,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-                val dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Remote Control প্যানেল")
             .setView(infoView)
             .setPositiveButton("RING ALARM", null)
@@ -659,12 +671,13 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("LOCK PHONE", null)
             .create()
 
+        dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener {
             onRemotePanelClosed()
         }
         dialog.show()
 
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
             sendRemoteCommandToTarget(
                 targetUid = targetUid,
                 commandKey = "alarm",
@@ -690,8 +703,8 @@ class MainActivity : AppCompatActivity() {
                 statusMessage = "লক কমান্ড পাঠানো হয়েছে"
             )
         }
-
     }
+
     private fun setupFirebaseForUser(uid: String, email: String) {
         val db = FirebaseDatabase.getInstance()
         val ref = db.getReference("users").child(uid)
@@ -732,6 +745,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 if (shouldAlarm) {
+                    ref.child("commands").child("alarm").setValue(false)
                     startAlarm()
                 } else if (isAlarmPlaying) {
                     Toast.makeText(
@@ -739,7 +753,6 @@ class MainActivity : AppCompatActivity() {
                         "অ্যালার্ম বন্ধ করতে পাসওয়ার্ড দিন!",
                         Toast.LENGTH_SHORT
                     ).show()
-                    ref.child("commands").child("alarm").setValue(true)
                 }
 
                 if (shouldLocate) {
