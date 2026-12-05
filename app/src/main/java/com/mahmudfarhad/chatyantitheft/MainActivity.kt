@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -98,7 +99,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sendRemoteCommandToTarget(targetUid: String, commandKey: String, statusMessage: String) {
-            val cmdRef = FirebaseDatabase.getInstance(dbUrl)
+        val cmdRef = FirebaseDatabase.getInstance(dbUrl)
             .getReference("users")
             .child(targetUid)
             .child("commands")
@@ -109,7 +110,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, statusMessage, Toast.LENGTH_SHORT).show()
             }
             .addOnFailureListener {
-                Toast.makeText(this, "কমান্ড পাঠানো যায়নি", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Failed to send command", Toast.LENGTH_SHORT).show()
             }
     }
 
@@ -132,11 +133,11 @@ class MainActivity : AppCompatActivity() {
             if (granted) {
                 fetchAndSaveLocation(openMapAfter = false)
             } else {
-                Toast.makeText(this, "লোকেশন পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Location permission required", Toast.LENGTH_SHORT).show()
             }
         }
 
-            private val initialPermissionsLauncher = registerForActivityResult(
+    private val initialPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val locationGranted =
@@ -198,6 +199,7 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(this, RemoteCommandService::class.java)
         ContextCompat.startForegroundService(this, intent)
     }
+
     private val bluetoothPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             showBluetoothPanel()
@@ -222,7 +224,7 @@ class MainActivity : AppCompatActivity() {
                     val dist = estimateDistanceMeters(rssi)
                     Toast.makeText(
                         this@MainActivity,
-                        "BT: $name | Signal: ${rssi}dBm | আনুমানিক দূরত্ব: ~${dist}m",
+                        "BT: $name | Signal: ${rssi}dBm | Est. distance: ~${dist}m",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -256,7 +258,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         locationText = TextView(this).apply {
-            text = "লোকেশন: এখনো আপডেট হয়নি"
+            text = "Location: Not updated yet"
             textSize = 15f
             setPadding(0, 16, 0, 24)
         }
@@ -313,7 +315,7 @@ class MainActivity : AppCompatActivity() {
             text = "STOP ALARM (PASSWORD REQUIRED)"
             setOnClickListener {
                 if (!isAlarmPlaying) {
-                    Toast.makeText(this@MainActivity, "অ্যালার্ম বাজছে না", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Alarm is not playing", Toast.LENGTH_SHORT).show()
                 } else {
                     showStopAlarmPasswordDialog()
                 }
@@ -374,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         updateAdminStatus()
         startBluetoothAlarmServer()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
-          requestRequiredPermissionsOnStart()
+        requestRequiredPermissionsOnStart()
     }
 
     private fun estimateDistanceMeters(rssi: Int): Double {
@@ -430,7 +432,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "ব্লুটুথ দিয়ে অ্যালার্ম সিগন্যাল পাঠানো হয়েছে (ডাটা ছাড়াই)",
+                        "Bluetooth alarm signal sent (no mobile data)",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -438,7 +440,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "ব্লুটুথ কানেক্ট হয়নি (রেঞ্জে থাকা ও পেয়ারিং চেক করুন): ${e.localizedMessage}",
+                        "Bluetooth connection failed (check range & pairing): ${e.localizedMessage}",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -461,9 +463,9 @@ class MainActivity : AppCompatActivity() {
                 adapter.cancelDiscovery()
             }
             adapter.startDiscovery()
-            Toast.makeText(this, "কাছাকাছি ব্লুটুথ সিগন্যাল ও দূরত্ব স্ক্যান হচ্ছে...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Scanning nearby Bluetooth signals and range...", Toast.LENGTH_SHORT).show()
         } catch (_: SecurityException) {
-            Toast.makeText(this, "ব্লুটুথ স্ক্যান পারমিশন প্রয়োজন", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Bluetooth scan permission required", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -500,11 +502,11 @@ class MainActivity : AppCompatActivity() {
         val adapter: BluetoothAdapter? = btManager?.adapter
 
         if (adapter == null) {
-            Toast.makeText(this, "এই ডিভাইসে ব্লুটুথ সাপোর্ট নেই", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Bluetooth is not supported on this device", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val stateText = if (adapter.isEnabled) "চালু (ON)" else "বন্ধ (OFF)"
+        val stateText = if (adapter.isEnabled) "ON" else "OFF"
         val bondedList: List<BluetoothDevice> = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
@@ -519,7 +521,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val pairedText = if (bondedList.isEmpty()) {
-            "কোনো পেয়ার করা ডিভাইস নেই।"
+            "No paired devices found."
         } else {
             bondedList.joinToString("\n") { dev ->
                 val name = try { dev.name ?: "Unnamed" } catch (_: SecurityException) { "Device" }
@@ -528,20 +530,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         val infoView = TextView(this).apply {
-            text = "ব্লুটুথ স্ট্যাটাস: $stateText\n\nপেয়ার করা ডিভাইসসমূহ:\n$pairedText"
+            text = "Bluetooth Status: $stateText\n\nPaired Devices:\n$pairedText"
             setPadding(48, 24, 48, 24)
             textSize = 14f
         }
 
         AlertDialog.Builder(this)
-            .setTitle("ব্লুটুথ কন্ট্রোল (অফলাইন অ্যালার্ম ও সিগন্যাল)")
+            .setTitle("Bluetooth Control (Offline Alarm & Signal)")
             .setView(infoView)
             .setPositiveButton("BT ALARM (PAIRED)") { _, _ ->
                 val firstDevice = bondedList.firstOrNull()
                 if (firstDevice != null) {
                     sendBluetoothAlarm(firstDevice)
                 } else {
-                    Toast.makeText(this, "আগে অন্য ফোন ব্লুটুথে পেয়ার করুন", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Pair another phone via Bluetooth first", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNeutralButton("SCAN RANGE / RSSI") { _, _ ->
@@ -566,7 +568,7 @@ class MainActivity : AppCompatActivity() {
         val savedEmail = prefs.getString("saved_target_email", "") ?: ""
 
         val emailInput = EditText(this).apply {
-            hint = "টার্গেট ফোনের জিমেইল / ইমেইল দিন"
+            hint = "Enter target phone email"
             inputType = InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             setText(savedEmail)
             layoutParams = LinearLayout.LayoutParams(
@@ -577,7 +579,7 @@ class MainActivity : AppCompatActivity() {
 
         val passRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -585,7 +587,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val passInput = EditText(this).apply {
-            hint = "ওই অ্যাকাউন্টের পাসওয়ার্ড দিন"
+            hint = "Enter account password"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             layoutParams = LinearLayout.LayoutParams(
                 0,
@@ -627,16 +629,16 @@ class MainActivity : AppCompatActivity() {
         box.addView(passRow)
 
         AlertDialog.Builder(this)
-            .setTitle("Remote Control লগইন")
-            .setMessage("যে মোবাইলটি ট্র্যাক বা অ্যালার্ম বাজাতে চান, তার জিমেইল ও পাসওয়ার্ড দিন।")
+            .setTitle("Remote Control Login")
+            .setMessage("Enter the email and password of the device you want to track or ring:")
             .setView(box)
-            .setPositiveButton("কানেক্ট করুন") { _, _ ->
+            .setPositiveButton("Connect") { _, _ ->
                 val targetEmail = emailInput.text.toString().trim()
                 val targetPass = passInput.text.toString().trim()
                 if (targetEmail.isEmpty() || targetPass.length < 6) {
                     Toast.makeText(
                         this,
-                        "সঠিক ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন",
+                        "Enter a valid email and at least 6-character password",
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
@@ -644,12 +646,12 @@ class MainActivity : AppCompatActivity() {
                     verifyAndOpenRemotePanel(targetEmail, targetPass)
                 }
             }
-            .setNegativeButton("বাতিল", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
     private fun verifyAndOpenRemotePanel(targetEmail: String, targetPass: String) {
-        Toast.makeText(this, "অ্যাকাউন্ট যাচাই করা হচ্ছে...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Verifying account...", Toast.LENGTH_SHORT).show()
 
         val secondaryAuth = try {
             val existing = FirebaseApp.getInstance("remote_check")
@@ -670,13 +672,13 @@ class MainActivity : AppCompatActivity() {
                     saveRemoteSession(targetEmail, targetUid)
                     showRemoteActionPanel(targetEmail, targetUid)
                 } else {
-                    Toast.makeText(this, "UID পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "UID not found", Toast.LENGTH_SHORT).show()
                 }
             }
             .addOnFailureListener { e ->
                 Toast.makeText(
                     this,
-                    "ভুল জিমেইল বা পাসওয়ার্ড: ${e.localizedMessage}",
+                    "Invalid email or password: ${e.localizedMessage}",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -685,14 +687,14 @@ class MainActivity : AppCompatActivity() {
     private fun showRemoteActionPanel(targetEmail: String, targetUid: String) {
         val targetRef = FirebaseDatabase.getInstance(dbUrl).getReference("users").child(targetUid)
         val infoView = TextView(this).apply {
-            text = "টার্গেট: $targetEmail\nলোকেশন লোড হচ্ছে..."
+            text = "Target: $targetEmail\nLoading location..."
             setPadding(48, 24, 48, 24)
             textSize = 15f
         }
 
         var remoteLat: Double? = null
         var remoteLng: Double? = null
-        var deviceModel = "অজানা ডিভাইস"
+        var deviceModel = "Unknown Device"
 
         targetRef.child("device").child("model").addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -700,9 +702,9 @@ class MainActivity : AppCompatActivity() {
                 if (!modelVal.isNullOrBlank()) {
                     deviceModel = modelVal
                 }
-                val latText = remoteLat?.toString() ?: "নেই"
-                val lngText = remoteLng?.toString() ?: "নেই"
-                infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nLat: $latText\nLng: $lngText"
+                val latText = remoteLat?.toString() ?: "N/A"
+                val lngText = remoteLng?.toString() ?: "N/A"
+                infoView.text = "Target: $targetEmail ($deviceModel)\nLat: $latText\nLng: $lngText"
             }
 
             override fun onCancelled(error: DatabaseError) {}
@@ -716,19 +718,19 @@ class MainActivity : AppCompatActivity() {
                 if (lat != null && lng != null) {
                     remoteLat = lat
                     remoteLng = lng
-                    infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nLat: $lat\nLng: $lng"
+                    infoView.text = "Target: $targetEmail ($deviceModel)\nLat: $lat\nLng: $lng"
                 } else {
-                    infoView.text = "টার্গেট: $targetEmail ($deviceModel)\nলোকেশন এখনো আসেনি—'TRACK LOCATION' চাপুন।"
+                    infoView.text = "Target: $targetEmail ($deviceModel)\nLocation not available - tap 'TRACK LOCATION'"
                 }
             }
 
             override fun onCancelled(error: DatabaseError) {
-                infoView.text = "টার্গেট: $targetEmail\nডেটা পড়া যাচ্ছে না: ${error.message}"
+                infoView.text = "Target: $targetEmail\nCannot read location: ${error.message}"
             }
         })
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Remote Control প্যানেল")
+            .setTitle("Remote Control Panel")
             .setView(infoView)
             .setPositiveButton("RING ALARM", null)
             .setNeutralButton("TRACK LOCATION", null)
@@ -745,7 +747,7 @@ class MainActivity : AppCompatActivity() {
             sendRemoteCommandToTarget(
                 targetUid = targetUid,
                 commandKey = "alarm",
-                statusMessage = "$targetEmail ফোনে অ্যালার্ম কমান্ড পাঠানো হয়েছে"
+                statusMessage = "Alarm command sent to $targetEmail"
             )
         }
 
@@ -753,7 +755,7 @@ class MainActivity : AppCompatActivity() {
             sendRemoteCommandToTarget(
                 targetUid = targetUid,
                 commandKey = "locate",
-                statusMessage = "লোকেশন আপডেট কমান্ড পাঠানো হয়েছে"
+                statusMessage = "Location update command sent"
             )
             if (remoteLat != null && remoteLng != null) {
                 openInGoogleMaps(remoteLat!!, remoteLng!!)
@@ -764,7 +766,7 @@ class MainActivity : AppCompatActivity() {
             sendRemoteCommandToTarget(
                 targetUid = targetUid,
                 commandKey = "lock",
-                statusMessage = "লক কমান্ড পাঠানো হয়েছে"
+                statusMessage = "Lock command sent"
             )
         }
     }
@@ -814,7 +816,7 @@ class MainActivity : AppCompatActivity() {
                 } else if (isAlarmPlaying) {
                     Toast.makeText(
                         this@MainActivity,
-                        "অ্যালার্ম বন্ধ করতে পাসওয়ার্ড দিন!",
+                        "Enter password to stop alarm",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -856,34 +858,34 @@ class MainActivity : AppCompatActivity() {
                 play()
             }
             isAlarmPlaying = true
-            Toast.makeText(this, "অ্যালার্ম শুরু হয়েছে! বন্ধ করতে পাসওয়ার্ড দিন।", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Alarm started! Enter password to stop", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "অ্যালার্ম চালু করা যায়নি: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Failed to start alarm: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun showStopAlarmPasswordDialog() {
         val savedPassword = prefs.getString("alarm_password", "1234") ?: "1234"
         val input = EditText(this).apply {
-            hint = "অ্যালার্ম বন্ধ করার পাসওয়ার্ড লিখুন"
+            hint = "Enter alarm stop password"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
 
         AlertDialog.Builder(this)
-            .setTitle("অ্যালার্ম বন্ধ করতে পাসওয়ার্ড দিন")
-            .setMessage("সঠিক পাসওয়ার্ড না দিলে অ্যালার্ম বন্ধ হবে না।")
+            .setTitle("Stop Alarm Password")
+            .setMessage("Enter the correct password to stop the alarm!")
             .setView(input)
             .setCancelable(false)
-            .setPositiveButton("বন্ধ করুন") { _, _ ->
+            .setPositiveButton("Stop") { _, _ ->
                 val entered = input.text.toString().trim()
                 if (entered == savedPassword) {
                     stopAlarmForceInternal()
                     userRef?.child("commands")?.child("alarm")?.setValue(false)
-                    Toast.makeText(this, "সঠিক পাসওয়ার্ড! অ্যালার্ম বন্ধ হয়েছে।", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Correct password! Alarm stopped", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(
                         this,
-                        "ভুল পাসওয়ার্ড! অ্যালার্ম বন্ধ হয়নি।",
+                        "Wrong password! Alarm not stopped",
                         Toast.LENGTH_SHORT
                     ).show()
                     if (!isAlarmPlaying) {
@@ -892,9 +894,9 @@ class MainActivity : AppCompatActivity() {
                     showStopAlarmPasswordDialog()
                 }
             }
-            .setNegativeButton("বাতিল") { dialog, _ ->
+            .setNegativeButton("Cancel") { dialog, _ ->
                 dialog.dismiss()
-                Toast.makeText(this, "অ্যালার্ম চালু রয়েছে", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Stop alarm cancelled", Toast.LENGTH_SHORT).show()
             }
             .show()
     }
@@ -902,23 +904,23 @@ class MainActivity : AppCompatActivity() {
     private fun showChangePasswordDialog() {
         val currentSaved = prefs.getString("alarm_password", "1234") ?: "1234"
         val input = EditText(this).apply {
-            hint = "নতুন পাসওয়ার্ড দিন (বর্তমান: $currentSaved)"
+            hint = "New password (current: $currentSaved)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
 
         AlertDialog.Builder(this)
-            .setTitle("অ্যালার্ম পাসওয়ার্ড সেট করুন")
+            .setTitle("Set Alarm Password")
             .setView(input)
-            .setPositiveButton("সেভ করুন") { _, _ ->
+            .setPositiveButton("Save") { _, _ ->
                 val newPass = input.text.toString().trim()
                 if (newPass.length < 4) {
-                    Toast.makeText(this, "কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Enter at least 4 characters", Toast.LENGTH_SHORT).show()
                 } else {
                     prefs.edit().putString("alarm_password", newPass).apply()
-                    Toast.makeText(this, "নতুন অ্যালার্ম পাসওয়ার্ড সেভ হয়েছে", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "New alarm password saved", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("বাতিল", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -929,6 +931,14 @@ class MainActivity : AppCompatActivity() {
         }
         ringtone = null
         isAlarmPlaying = false
+
+        try {
+            val stopServiceIntent = Intent(this, RemoteCommandService::class.java).apply {
+                action = "ACTION_STOP_ALARM"
+            }
+            ContextCompat.startForegroundService(this, stopServiceIntent)
+        } catch (_: Exception) {
+        }
     }
 
     private fun ensureLocationPermissionAndFetch(openMapAfter: Boolean) {
@@ -978,7 +988,7 @@ class MainActivity : AppCompatActivity() {
             lastLng = lng
 
             val mapUrl = "https://maps.google.com/?q=$lat,$lng"
-            locationText.text = "লোকেশন:\nLat: $lat\nLng: $lng"
+            locationText.text = "Location:\nLat: $lat\nLng: $lng"
 
             userRef?.child("location")?.setValue(
                 mapOf(
@@ -989,14 +999,14 @@ class MainActivity : AppCompatActivity() {
                 )
             )
 
-            Toast.makeText(this, "লোকেশন আপডেট হয়েছে", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Location fetched", Toast.LENGTH_SHORT).show()
             if (openMapAfter) {
                 openInGoogleMaps(lat, lng)
             }
         } else {
             Toast.makeText(
                 this,
-                "লোকেশন পাওয়া যায়নি—ফোনের Location/GPS চালু করে আবার চেষ্টা করুন",
+                "Location not found - turn on Location/GPS and try again",
                 Toast.LENGTH_LONG
             ).show()
         }
