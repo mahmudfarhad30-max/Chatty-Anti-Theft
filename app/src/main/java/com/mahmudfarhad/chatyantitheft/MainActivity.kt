@@ -57,6 +57,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private var userRef: DatabaseReference? = null
+    private val dbUrl = "https://my-chat-app-d09ca-default-rtdb.asia-southeast1.firebasedatabase.app"
     private var commandsListener: ValueEventListener? = null
 
     private var ringtone: Ringtone? = null
@@ -97,7 +98,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sendRemoteCommandToTarget(targetUid: String, commandKey: String, statusMessage: String) {
-        val cmdRef = FirebaseDatabase.getInstance()
+            val cmdRef = FirebaseDatabase.getInstance(dbUrl)
             .getReference("users")
             .child(targetUid)
             .child("commands")
@@ -619,7 +620,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRemoteActionPanel(targetEmail: String, targetUid: String) {
-        val targetRef = FirebaseDatabase.getInstance().getReference("users").child(targetUid)
+        val targetRef = FirebaseDatabase.getInstance(dbUrl).getReference("users").child(targetUid)
         val infoView = TextView(this).apply {
             text = "টার্গেট: $targetEmail\nলোকেশন লোড হচ্ছে..."
             setPadding(48, 24, 48, 24)
@@ -706,7 +707,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupFirebaseForUser(uid: String, email: String) {
-        val db = FirebaseDatabase.getInstance()
+        val db = FirebaseDatabase.getInstance(dbUrl)
         val ref = db.getReference("users").child(uid)
         userRef = ref
 
