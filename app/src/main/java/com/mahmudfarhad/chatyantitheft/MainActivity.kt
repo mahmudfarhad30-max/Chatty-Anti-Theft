@@ -136,6 +136,68 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+            private val initialPermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val locationGranted =
+            (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true) ||
+            (permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+
+        val notificationGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions[Manifest.permission.POST_NOTIFICATIONS] == true
+        } else {
+            true
+        }
+
+        if (locationGranted) {
+            fetchAndSaveLocation(openMapAfter = false)
+        } else {
+            Toast.makeText(this, "Location permission denied. Locate feature will not work.", Toast.LENGTH_SHORT).show()
+        }
+
+        if (notificationGranted) {
+            startBackgroundProtectionService()
+        } else {
+            Toast.makeText(this, "Notification permission denied. Background service may be restricted.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun requestRequiredPermissionsOnStart() {
+        val neededPermissions = mutableListOf<String>()
+
+        val fineOk = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseOk = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!fineOk && !coarseOk) {
+            neededPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            neededPermissions.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifOk = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifOk) {
+                neededPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        if (neededPermissions.isNotEmpty()) {
+            initialPermissionsLauncher.launch(neededPermissions.toTypedArray())
+        } else {
+            startBackgroundProtectionService()
+        }
+    }
+
+    private fun startBackgroundProtectionService() {
+        if (FirebaseAuth.getInstance().currentUser == null) return
+        val intent = Intent(this, RemoteCommandService::class.java)
+        ContextCompat.startForegroundService(this, intent)
+    }
     private val bluetoothPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             showBluetoothPanel()
@@ -312,6 +374,7 @@ class MainActivity : AppCompatActivity() {
         updateAdminStatus()
         startBluetoothAlarmServer()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
+          requestRequiredPermissionsOnStart()
     }
 
     private fun estimateDistanceMeters(rssi: Int): Double {
