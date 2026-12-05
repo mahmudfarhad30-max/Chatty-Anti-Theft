@@ -311,14 +311,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val stopAlarmButton = Button(this).apply {
+          val stopAlarmButton = Button(this).apply {
             text = "STOP ALARM (PASSWORD REQUIRED)"
             setOnClickListener {
-                if (!isAlarmPlaying) {
-                    Toast.makeText(this@MainActivity, "Alarm is not playing", Toast.LENGTH_SHORT).show()
-                } else {
-                    showStopAlarmPasswordDialog()
-                }
+                showStopAlarmPasswordDialog()
             }
         }
 
