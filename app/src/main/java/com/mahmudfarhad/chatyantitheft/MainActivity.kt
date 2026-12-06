@@ -116,7 +116,7 @@ class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy {
         getSharedPreferences("chaty_antitheft_prefs", Context.MODE_PRIVATE)
-    }
+     }
 
     private val enableAdminLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
