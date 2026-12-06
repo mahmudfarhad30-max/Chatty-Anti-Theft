@@ -346,7 +346,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val logoutButton = Button(this).apply {
-            text = "LOG OUT"
+           text = "LOG OUT"
             setOnClickListener {
                 stopAlarmForceInternal()
                 auth.signOut()
