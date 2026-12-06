@@ -398,15 +398,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun handleIncomingBtSocket(socket: BluetoothSocket) {
+        private fun handleIncomingBtSocket(socket: BluetoothSocket) {
         thread {
             try {
                 val input: InputStream = socket.inputStream
                 val buffer = ByteArray(1024)
                 val bytes = input.read(buffer)
                 if (bytes > 0) {
-                    val msg = String(buffer, 0, bytes).trim()
-                    if (msg == "ALARM_ON") {
+                    val rawMsg = String(buffer, 0, bytes).trim()
+                    val expectedPass = prefs.getString("alarm_password", "1234") ?: "1234"
+                    if (rawMsg.startsWith("ALARM_ON:")) {
+                        val incomingPass = rawMsg.removePrefix("ALARM_ON:").trim()
+                        if (incomingPass == expectedPass) {
+                            runOnUiThread { startAlarm() }
+                        }
+                    } else if (rawMsg == "ALARM_ON") {
                         runOnUiThread { startAlarm() }
                     }
                 }
@@ -416,19 +422,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun sendBluetoothAlarm(device: BluetoothDevice) {
+    private fun sendBluetoothAlarm(device: BluetoothDevice, password: String) {
         thread {
             var socket: BluetoothSocket? = null
             try {
                 socket = device.createRfcommSocketToServiceRecord(btUuid)
                 socket.connect()
                 val out: OutputStream = socket.outputStream
-                out.write("ALARM_ON".toByteArray())
+                out.write("ALARM_ON:$password".toByteArray())
                 out.flush()
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "Bluetooth alarm signal sent (no mobile data)",
+                        "Bluetooth alarm command sent (offline)",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -447,6 +453,29 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun promptBluetoothAlarmPassword(device: BluetoothDevice) {
+        val savedPassword = prefs.getString("alarm_password", "1234") ?: "1234"
+        val input = EditText(this).apply {
+            hint = "Enter alarm password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Bluetooth Alarm Security")
+            .setMessage("Enter your alarm password to trigger Bluetooth alarm:")
+            .setView(input)
+            .setPositiveButton("Send") { _, _ ->
+                val entered = input.text.toString().trim()
+                if (entered == savedPassword) {
+                    sendBluetoothAlarm(device, entered)
+                } else {
+                    Toast.makeText(this, "Wrong password! Bluetooth alarm blocked", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun startBluetoothSignalScan(adapter: BluetoothAdapter) {
@@ -537,7 +566,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("BT ALARM (PAIRED)") { _, _ ->
                 val firstDevice = bondedList.firstOrNull()
                 if (firstDevice != null) {
-                    sendBluetoothAlarm(firstDevice)
+               promptBluetoothAlarmPassword(firstDevice)
                 } else {
                     Toast.makeText(this, "Pair another phone via Bluetooth first", Toast.LENGTH_SHORT).show()
                 }
