@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
     private var serverSocket: BluetoothServerSocket? = null
     private var listeningBluetooth = false
     private var scanReceiverRegistered = false
-
+    private val discoveredChattyDevices = mutableListOf<BluetoothDevice>()
     private val remoteSessionDurationMs = 10 * 60 * 1000L
     private var savedRemoteEmail: String? = null
     private var savedRemoteUid: String? = null
@@ -221,9 +221,30 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: SecurityException) {
                     "Device"
                 }
-                val lowerName = name.lowercase()
-                val blockedWords = listOf("headphone", "buds", "earbuds", "airpods", "watch", "speaker", "audio", "tws")
-                if (blockedWords.none { lowerName.contains(it) }) {
+                                val lowerName = name.lowercase()
+                val isAudioName = lowerName.contains("headphone") ||
+                    lowerName.contains("buds") ||
+                    lowerName.contains("earbuds") ||
+                    lowerName.contains("airpods") ||
+                    lowerName.contains("watch") ||
+                    lowerName.contains("speaker") ||
+                    lowerName.contains("audio") ||
+                    lowerName.contains("tws") ||
+                    lowerName.contains("m10") ||
+                    lowerName.contains("n8") ||
+                    lowerName.contains("luxury")
+
+                val majorClass = try {
+                    device.bluetoothClass?.majorDeviceClass
+                } catch (_: SecurityException) {
+                    null
+                }
+                val isAudioVideo = majorClass == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO
+
+                if (!isAudioVideo && !isAudioName) {
+                    if (discoveredChattyDevices.none { it.address == device.address }) {
+                        discoveredChattyDevices.add(device)
+                    }
                     val dist = estimateDistanceMeters(rssi)
                     Toast.makeText(
                         this@MainActivity,
@@ -231,10 +252,10 @@ class MainActivity : AppCompatActivity() {
                         Toast.LENGTH_SHORT
                     ).show()
                 }
-            }
-         }
+             }
+          } 
        }
-    }
+     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -481,23 +502,70 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .show()
     }
-
-    private fun startBluetoothSignalScan(adapter: BluetoothAdapter) {
-        try {
-            if (!scanReceiverRegistered) {
-                registerReceiver(btScanReceiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
-                scanReceiverRegistered = true
-            }
-            if (adapter.isDiscovering) {
-                adapter.cancelDiscovery()
-            }
-            adapter.startDiscovery()
-            Toast.makeText(this, "Scanning nearby Bluetooth signals and range...", Toast.LENGTH_SHORT).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(this, "Bluetooth scan permission required", Toast.LENGTH_SHORT).show()
-        }
+       private fun startBluetoothSignalScan(adapter: BluetoothAdapter) {
+        val hasPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val connectGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_CONNECT
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val scanGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_SCAN
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        connectGranted && scanGranted
+    } else {
+        ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
+    if (!hasPermissions) {
+        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        bluetoothPermissionLauncher.launch(perms)
+        return
+    }
+
+    discoveredChattyDevices.clear()
+    try {
+        if (!scanReceiverRegistered) {
+            registerReceiver(btScanReceiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+            scanReceiverRegistered = true
+        }
+        if (adapter.isDiscovering) {
+            adapter.cancelDiscovery()
+        }
+        adapter.startDiscovery()
+        Toast.makeText(this, "Scanning nearby Chatty devices...", Toast.LENGTH_SHORT).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(this, "Bluetooth scan permission required", Toast.LENGTH_SHORT).show()
+    }
+}
+    private fun showDiscoveredChattyDevicesDialog() {
+        if (discoveredChattyDevices.isEmpty()) {
+            Toast.makeText(this, "No matching devices found yet. Scan first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val deviceLabels = discoveredChattyDevices.map { dev ->
+            val devName = try {
+                dev.name ?: "Phone Device"
+            } catch (_: SecurityException) {
+                "Phone Device"
+            }
+            "$devName [${dev.address}]"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Select Device & Enter Password")
+            .setItems(deviceLabels) { _, index ->
+                val selectedDevice = discoveredChattyDevices[index]
+                promptBluetoothAlarmPassword(selectedDevice)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
     private fun checkBluetoothPermissionsAndOpen() {
         val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -583,6 +651,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNeutralButton("SEARCH MY DEVICES") { _, _ ->
                 startBluetoothSignalScan(adapter)
+                 showDiscoveredChattyDevicesDialog()
             }
             .setNegativeButton("BT SETTINGS") { _, _ ->
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
