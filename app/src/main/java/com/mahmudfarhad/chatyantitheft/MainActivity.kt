@@ -254,7 +254,8 @@ class MainActivity : AppCompatActivity() {
                 }
              }
           } 
-       }
+        } else if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
+          showDiscoveredChattyDevicesDialog()
      }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -530,7 +531,11 @@ class MainActivity : AppCompatActivity() {
     discoveredChattyDevices.clear()
     try {
         if (!scanReceiverRegistered) {
-            registerReceiver(btScanReceiver, IntentFilter(BluetoothDevice.ACTION_FOUND))
+           val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            }
+            registerReceiver(btScanReceiver, filter)
             scanReceiverRegistered = true
         }
         if (adapter.isDiscovering) {
@@ -651,7 +656,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNeutralButton("SEARCH MY DEVICES") { _, _ ->
                 startBluetoothSignalScan(adapter)
-                 showDiscoveredChattyDevicesDialog()
+                
             }
             .setNegativeButton("BT SETTINGS") { _, _ ->
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
