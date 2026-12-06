@@ -215,22 +215,24 @@ class MainActivity : AppCompatActivity() {
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                 }
                 val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
-                if (device != null && rssi != Short.MIN_VALUE.toInt()) {
-                    val name = try {
-                        device.name ?: "Unnamed"
-                    } catch (_: SecurityException) {
-                        "Device"
-                    }
+                          if (device != null && rssi != Short.MIN_VALUE.toInt()) {
+                val name = try {
+                    device.name ?: "Unnamed"
+                } catch (_: SecurityException) {
+                    "Device"
+                }
+                val lowerName = name.lowercase()
+                val blockedWords = listOf("headphone", "buds", "earbuds", "airpods", "watch", "speaker", "audio", "tws")
+                if (blockedWords.none { lowerName.contains(it) }) {
                     val dist = estimateDistanceMeters(rssi)
                     Toast.makeText(
                         this@MainActivity,
-                        "BT: $name | Signal: ${rssi}dBm | Est. distance: ~${dist}m",
+                        "Found: $name (${Build.MODEL}) | ${rssi}dBm (~${dist}m)",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
             }
-        }
-    }
+           
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -429,12 +431,13 @@ class MainActivity : AppCompatActivity() {
                 socket = device.createRfcommSocketToServiceRecord(btUuid)
                 socket.connect()
                 val out: OutputStream = socket.outputStream
-                out.write("ALARM_ON:$password".toByteArray())
+                val senderModel = Build.MODEL ?: "Android"
+             out.write("ALARM_ON:$password:$senderModel".toByteArray())
                 out.flush()
                 runOnUiThread {
                     Toast.makeText(
                         this,
-                        "Bluetooth alarm command sent (offline)",
+                        "Bluetooth alarm sent from $senderModel (offline)",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -545,14 +548,20 @@ class MainActivity : AppCompatActivity() {
             emptyList()
         }
 
-        val pairedText = if (bondedList.isEmpty()) {
-            "No paired devices found."
-        } else {
-            bondedList.joinToString("\n") { dev ->
-                val name = try { dev.name ?: "Unnamed" } catch (_: SecurityException) { "Device" }
-                "• $name (${dev.address})"
+           val blockedWords = listOf("headphone", "buds", "earbuds", "airpods", "watch", "speaker", "audio", "tws")
+            val filteredBonded = bondedList.filter { dev ->
+                val n = try { (dev.name ?: "").lowercase() } catch (_: SecurityException) { "" }
+                blockedWords.none { n.contains(it) }
             }
-        }
+
+            val pairedText = if (filteredBonded.isEmpty()) {
+                "No Chatty/target devices found."
+            } else {
+                filteredBonded.joinToString("\n") { dev ->
+                    val name = try { dev.name ?: "Unnamed" } catch (_: SecurityException) { "Device" }
+                    "• $name (${Build.MODEL}) [${dev.address}]"
+                }
+            }
 
         val infoView = TextView(this).apply {
             text = "Bluetooth Status: $stateText\n\nPaired Devices:\n$pairedText"
@@ -564,14 +573,14 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Bluetooth Control (Offline Alarm & Signal)")
             .setView(infoView)
             .setPositiveButton("BT ALARM (PAIRED)") { _, _ ->
-                val firstDevice = bondedList.firstOrNull()
+                val firstDevice = filteredBonded.firstOrNull()
                 if (firstDevice != null) {
                promptBluetoothAlarmPassword(firstDevice)
                 } else {
                     Toast.makeText(this, "Pair another phone via Bluetooth first", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNeutralButton("SCAN RANGE / RSSI") { _, _ ->
+            .setNeutralButton("SEARCH MY DEVICES") { _, _ ->
                 startBluetoothSignalScan(adapter)
             }
             .setNegativeButton("BT SETTINGS") { _, _ ->
