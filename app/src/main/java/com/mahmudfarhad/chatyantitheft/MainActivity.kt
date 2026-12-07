@@ -1119,7 +1119,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.LENGTH_LONG
             ).show()
         }
-    }
+     }
   }
 
     private fun openInGoogleMaps(lat: Double, lng: Double) {
