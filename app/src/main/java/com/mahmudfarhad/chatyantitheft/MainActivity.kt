@@ -1122,9 +1122,8 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
      }
-  }
-
-    private fun openInGoogleMaps(lat: Double, lng: Double) {
+}
+        private fun openInGoogleMaps(lat: Double, lng: Double) {
         val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(Chaty+Device)")
         val mapIntent = Intent(Intent.ACTION_VIEW, uri)
         try {
