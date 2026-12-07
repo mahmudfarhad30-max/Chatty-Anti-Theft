@@ -1074,7 +1074,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    pfun fetchAndSaveLocation(openMapAfter: Boolean) {
+        private fun fetchAndSaveLocation(openMapAfter: Boolean) {
         val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         if (ActivityCompat.checkSelfPermission(
                 this,
