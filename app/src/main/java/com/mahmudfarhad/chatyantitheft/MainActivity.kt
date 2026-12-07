@@ -1109,7 +1109,6 @@ class MainActivity : AppCompatActivity() {
                     "updatedAt" to System.currentTimeMillis()
                 )
              }
-          }
 
             Toast.makeText(this, "Location fetched", Toast.LENGTH_SHORT).show()
             if (openMapAfter) {
