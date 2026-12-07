@@ -256,7 +256,9 @@ class MainActivity : AppCompatActivity() {
           } 
         if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
         showDiscoveredChattyDevicesDialog()
-    }
+        }
+     }
+  }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
