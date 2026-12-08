@@ -205,6 +205,17 @@ class MainActivity : AppCompatActivity() {
             showBluetoothPanel()
         }
 
+        private val enableBluetoothLauncher =
+    registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val adapter = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            if (adapter != null) {
+                startBluetoothSignalScan(adapter)
+            }
+        } else {
+            Toast.makeText(this, "Bluetooth is required to scan devices", Toast.LENGTH_SHORT).show()
+        }
+    }
     private val btScanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == BluetoothDevice.ACTION_FOUND) {
@@ -656,10 +667,17 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this, "Pair another phone via Bluetooth first", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNeutralButton("SEARCH MY DEVICES") { _, _ ->
-                startBluetoothSignalScan(adapter)
-                
-            }
+            
+.setNeutralButton("SEARCH MY DEVICES") { _, _ ->
+    if (adapter.isEnabled) {
+        startBluetoothSignalScan(adapter)
+    } else {
+        enableBluetoothLauncher.launch(
+            Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+        )
+    }
+}
+
             .setNegativeButton("BT SETTINGS") { _, _ ->
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
