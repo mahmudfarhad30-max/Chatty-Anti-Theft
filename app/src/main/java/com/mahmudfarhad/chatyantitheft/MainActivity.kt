@@ -66,11 +66,12 @@ class MainActivity : AppCompatActivity() {
     private var lastLat: Double? = null
     private var lastLng: Double? = null
 
-    private val btUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+    private val btUuid: UUID = UUID.fromString("7f3a9c21-6b84-4d52-9e17-2a8c5f0b31d6")
     private var serverSocket: BluetoothServerSocket? = null
     private var listeningBluetooth = false
     private var scanReceiverRegistered = false
     private val discoveredChattyDevices = mutableListOf<BluetoothDevice>()
+    private val deviceRssiMap = mutableMapOf<String, Int>()
     private val remoteSessionDurationMs = 10 * 60 * 1000L
     private var savedRemoteEmail: String? = null
     private var savedRemoteUid: String? = null
@@ -218,6 +219,52 @@ class MainActivity : AppCompatActivity() {
     }
     private val btScanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+           if (intent?.action == BluetoothDevice.ACTION_UUID) {
+    val device: BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(
+                BluetoothDevice.EXTRA_DEVICE,
+                BluetoothDevice::class.java
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        }
+
+    val uuids = intent.getParcelableArrayExtra(
+        BluetoothDevice.EXTRA_UUID
+    )
+
+    if (device != null && uuids != null) {
+        val foundChatty = uuids.any {
+            it.toString().equals(
+                btUuid.toString(),
+                ignoreCase = true
+            )
+        }
+
+        if (foundChatty) {
+            if (discoveredChattyDevices.none {
+        it.address == device.address
+    }) {
+    discoveredChattyDevices.add(device)
+}
+            runOnUiThread {
+            val rssi = deviceRssiMap[device.address]
+
+if (rssi != null) {
+    val dist = estimateDistanceMeters(rssi)
+
+    Toast.makeText(
+        this@MainActivity,
+        "Chatty found! Approx distance: ${dist}m",
+        Toast.LENGTH_SHORT
+    ).show()
+}
+            }
+        }
+    }
+}
             if (intent?.action == BluetoothDevice.ACTION_FOUND) {
                 val device: BluetoothDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
@@ -227,6 +274,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
                           if (device != null && rssi != Short.MIN_VALUE.toInt()) {
+               deviceRssiMap[device.address] = rssi
                 val name = try {
                     device.name ?: "Unnamed"
                 } catch (_: SecurityException) {
@@ -251,11 +299,11 @@ class MainActivity : AppCompatActivity() {
                     null
                 }
                 val isAudioVideo = majorClass == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO
-
+           try {
+              device.fetchUuidsWithSdp()
+             } catch (_: SecurityException) {
+       }
                 if (!isAudioVideo && !isAudioName) {
-                    if (discoveredChattyDevices.none { it.address == device.address }) {
-                        discoveredChattyDevices.add(device)
-                    }
                     val dist = estimateDistanceMeters(rssi)
                     Toast.makeText(
                         this@MainActivity,
@@ -436,63 +484,83 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-        private fun handleIncomingBtSocket(socket: BluetoothSocket) {
-        thread {
-            try {
-                val input: InputStream = socket.inputStream
-                val buffer = ByteArray(1024)
-                val bytes = input.read(buffer)
-                if (bytes > 0) {
-                    val rawMsg = String(buffer, 0, bytes).trim()
-                    val expectedPass = prefs.getString("alarm_password", "1234") ?: "1234"
-                    if (rawMsg.startsWith("ALARM_ON:")) {
-                        val incomingPass = rawMsg.removePrefix("ALARM_ON:").trim()
-                        if (incomingPass == expectedPass) {
-                            runOnUiThread { startAlarm() }
-                        }
-                    } else if (rawMsg == "ALARM_ON") {
-                        runOnUiThread { startAlarm() }
+       
+private fun handleIncomingBtSocket(socket: BluetoothSocket) {
+    thread {
+        try {
+            val input = socket.inputStream
+            val buffer = ByteArray(1024)
+            val bytes = input.read(buffer)
+
+            if (bytes > 0) {
+                val rawMsg = String(buffer, 0, bytes).trim()
+                val parts = rawMsg.split(":", limit = 4)
+
+                val expectedPass =
+                    prefs.getString("alarm_password", "1234") ?: "1234"
+
+                if (
+                    parts.size == 4 &&
+                    parts[0] == "CHATTY_DEVICE" &&
+                    parts[1] == "CHATY_ANTITHEFT_V1" &&
+                    parts[2] == "ALARM_ON" &&
+                    parts[3] == expectedPass
+                ) {
+                    runOnUiThread {
+                        startAlarm()
                     }
                 }
+            }
+        } catch (_: Exception) {
+        } finally {
+            try {
                 socket.close()
             } catch (_: Exception) {
             }
         }
     }
+}
 
-    private fun sendBluetoothAlarm(device: BluetoothDevice, password: String) {
-        thread {
-            var socket: BluetoothSocket? = null
+
+   private fun sendBluetoothAlarm(device: BluetoothDevice, password: String) {
+       thread {
+        var socket: BluetoothSocket? = null
+        try {
+            socket = device.createRfcommSocketToServiceRecord(btUuid)
+            socket.connect()
+
+            val out: OutputStream = socket.outputStream
+
+            val message = "CHATTY_DEVICE:CHATY_ANTITHEFT_V1:ALARM_ON:$password"
+
+            out.write(message.toByteArray(Charsets.UTF_8))
+            out.flush()
+
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    "Chatty alarm signal sent",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+        } catch (e: Exception) {
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    "Bluetooth connection failed: ${e.localizedMessage}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        } finally {
             try {
-                socket = device.createRfcommSocketToServiceRecord(btUuid)
-                socket.connect()
-                val out: OutputStream = socket.outputStream
-                val senderModel = Build.MODEL ?: "Android"
-             out.write("ALARM_ON:$password:$senderModel".toByteArray())
-                out.flush()
-                runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        "Bluetooth alarm sent from $senderModel (offline)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        "Bluetooth connection failed (check range & pairing): ${e.localizedMessage}",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            } finally {
-                try {
-                    socket?.close()
-                } catch (_: Exception) {
-                }
+                socket?.close()
+            } catch (_: Exception) {
             }
         }
     }
+}
+
 
     private fun promptBluetoothAlarmPassword(device: BluetoothDevice) {
         val savedPassword = prefs.getString("alarm_password", "1234") ?: "1234"
@@ -542,10 +610,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     discoveredChattyDevices.clear()
+    deviceRssiMap.clear()
     try {
         if (!scanReceiverRegistered) {
            val filter = IntentFilter().apply {
                 addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothDevice.ACTION_UUID)
                 addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
             }
             registerReceiver(btScanReceiver, filter)
@@ -560,30 +630,44 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Bluetooth scan permission required", Toast.LENGTH_SHORT).show()
     }
 }
-    private fun showDiscoveredChattyDevicesDialog() {
-        if (discoveredChattyDevices.isEmpty()) {
-            Toast.makeText(this, "No matching devices found yet. Scan first.", Toast.LENGTH_SHORT).show()
-            return
+    
+private fun showDiscoveredChattyDevicesDialog() {
+    if (discoveredChattyDevices.isEmpty()) {
+        Toast.makeText(
+            this,
+            "No Chatty devices found.",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    val deviceLabels = discoveredChattyDevices.map { dev ->
+        val devName = try {
+            dev.name ?: "Chatty Phone"
+        } catch (_: SecurityException) {
+            "Chatty Phone"
         }
 
-        val deviceLabels = discoveredChattyDevices.map { dev ->
-            val devName = try {
-                dev.name ?: "Phone Device"
-            } catch (_: SecurityException) {
-                "Phone Device"
-            }
-            "$devName [${dev.address}]"
-        }.toTypedArray()
+        val rssi = deviceRssiMap[dev.address]
+        val distance = if (rssi != null) {
+            "~${estimateDistanceMeters(rssi)}m"
+        } else {
+            "Distance unknown"
+        }
 
-        AlertDialog.Builder(this)
-            .setTitle("Select Device & Enter Password")
-            .setItems(deviceLabels) { _, index ->
-                val selectedDevice = discoveredChattyDevices[index]
-                promptBluetoothAlarmPassword(selectedDevice)
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
+        "$devName [$distance]"
+    }.toTypedArray()
+
+    AlertDialog.Builder(this)
+        .setTitle("Nearby Chatty Devices")
+        .setItems(deviceLabels) { _, index ->
+            val selectedDevice = discoveredChattyDevices[index]
+            promptBluetoothAlarmPassword(selectedDevice)
+        }
+        .setNegativeButton("Close", null)
+        .show()
+}
+
     private fun checkBluetoothPermissionsAndOpen() {
         val needed = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
