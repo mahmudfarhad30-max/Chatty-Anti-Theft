@@ -439,6 +439,7 @@ if (intent?.action == BluetoothDevice.ACTION_FOUND) {
 
         updateAdminStatus()
         startBluetoothAlarmServer()
+        requestBluetoothDiscoverable()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
         requestRequiredPermissionsOnStart()
     }
@@ -478,7 +479,38 @@ if (intent?.action == BluetoothDevice.ACTION_FOUND) {
         }
     }
 
-       
+      
+private fun requestBluetoothDiscoverable() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.BLUETOOTH_CONNECT
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        if (!granted) {
+            Toast.makeText(this, "Bluetooth permission required", Toast.LENGTH_SHORT).show()
+            return
+        }
+    }
+
+    try {
+        val discoverableIntent = Intent(
+            BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE
+        ).apply {
+            putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
+        }
+
+        startActivity(discoverableIntent)
+
+    } catch (e: Exception) {
+        Toast.makeText(
+            this,
+            "Discoverability failed: ${e.localizedMessage}",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+ 
 private fun handleIncomingBtSocket(socket: BluetoothSocket) {
     thread {
         try {
