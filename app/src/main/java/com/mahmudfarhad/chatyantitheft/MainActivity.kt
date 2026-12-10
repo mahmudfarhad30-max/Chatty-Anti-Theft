@@ -295,11 +295,25 @@ if (intent?.action == BluetoothDevice.ACTION_FOUND) {
     }
 }
 
-        if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
+        
+if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
+
+    Toast.makeText(
+        this@MainActivity,
+        "Bluetooth scan finished. Checking Chatty devices...",
+        Toast.LENGTH_SHORT
+    ).show()
+
+    android.os.Handler(
+        android.os.Looper.getMainLooper()
+    ).postDelayed({
+
         showDiscoveredChattyDevicesDialog()
-        }
+
+       }, 10000)
      }
-  }
+   }
+ }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
