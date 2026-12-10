@@ -138,62 +138,104 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-    private val initialPermissionsLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val locationGranted =
-            (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true) ||
-            (permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+    
+private val initialPermissionsLauncher = registerForActivityResult(
+    ActivityResultContracts.RequestMultiplePermissions()
+) { permissions ->
 
-        val notificationGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions[Manifest.permission.POST_NOTIFICATIONS] == true
-        } else {
-            true
-        }
+    val locationGranted =
+        permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+        permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
 
-        if (locationGranted) {
-            fetchAndSaveLocation(openMapAfter = false)
-        } else {
-            Toast.makeText(this, "Location permission denied. Locate feature will not work.", Toast.LENGTH_SHORT).show()
-        }
+    val notificationGranted =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        permissions[Manifest.permission.POST_NOTIFICATIONS] == true
 
-        if (notificationGranted) {
-            startBackgroundProtectionService()
-        } else {
-            Toast.makeText(this, "Notification permission denied. Background service may be restricted.", Toast.LENGTH_SHORT).show()
-        }
+    if (locationGranted) {
+        fetchAndSaveLocation(openMapAfter = false)
+    } else {
+        Toast.makeText(this, "Location permission denied.", Toast.LENGTH_SHORT).show()
     }
 
-    private fun requestRequiredPermissionsOnStart() {
-        val neededPermissions = mutableListOf<String>()
+    if (notificationGranted) {
+        startBackgroundProtectionService()
+    }
 
-        val fineOk = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseOk = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_COARSE_LOCATION
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val btConnect = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_CONNECT
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (!fineOk && !coarseOk) {
-            neededPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
-            neededPermissions.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val btScan = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_SCAN
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val btAdvertise = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_ADVERTISE
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (btConnect && btScan && btAdvertise) {
+            startBluetoothAlarmServer()
+            requestBluetoothDiscoverable()
+        } else {
+            Toast.makeText(
+                this,
+                "Bluetooth permissions are required.",
+                Toast.LENGTH_LONG
+            ).show()
         }
+    } else {
+        startBluetoothAlarmServer()
+        requestBluetoothDiscoverable()
+    }
+}
+ 
+private fun requestRequiredPermissionsOnStart() {
+    val neededPermissions = mutableListOf<String>()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val notifOk = ContextCompat.checkSelfPermission(
-                this, Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!notifOk) {
-                neededPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val btPermissions = arrayOf(
+            Manifest.permission.BLUETOOTH_CONNECT,
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_ADVERTISE
+        )
+
+        for (permission in btPermissions) {
+            if (ContextCompat.checkSelfPermission(
+                    this, permission
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                neededPermissions.add(permission)
             }
         }
-
-        if (neededPermissions.isNotEmpty()) {
-            initialPermissionsLauncher.launch(neededPermissions.toTypedArray())
-        } else {
-            startBackgroundProtectionService()
-        }
     }
+
+    if (ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
+        neededPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(
+            this, Manifest.permission.POST_NOTIFICATIONS
+        ) != PackageManager.PERMISSION_GRANTED
+    ) {
+        neededPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    if (neededPermissions.isNotEmpty()) {
+        initialPermissionsLauncher.launch(
+            neededPermissions.toTypedArray()
+        )
+    } else {
+        startBackgroundProtectionService()
+        startBluetoothAlarmServer()
+        requestBluetoothDiscoverable()
+    }
+}
+
 
     private fun startBackgroundProtectionService() {
         if (FirebaseAuth.getInstance().currentUser == null) return
@@ -452,8 +494,6 @@ if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
         setContentView(scrollView)
 
         updateAdminStatus()
-        startBluetoothAlarmServer()
-        requestBluetoothDiscoverable()
         setupFirebaseForUser(currentUser.uid, currentUser.email ?: "")
         requestRequiredPermissionsOnStart()
     }
