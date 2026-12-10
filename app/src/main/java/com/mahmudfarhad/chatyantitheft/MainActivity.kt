@@ -260,8 +260,10 @@ private fun requestRequiredPermissionsOnStart() {
         }
     }
     private val btScanReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-           if (intent?.action == BluetoothDevice.ACTION_UUID) {
+    override fun onReceive(context: Context?, intent: Intent?) {
+
+if (intent?.action == BluetoothDevice.ACTION_UUID) {
+
     val device: BluetoothDevice? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(
@@ -277,36 +279,50 @@ private fun requestRequiredPermissionsOnStart() {
         BluetoothDevice.EXTRA_UUID
     )
 
-    if (device != null && uuids != null) {
-        val foundChatty = uuids.any {
+    if (device != null) {
+
+        val uuidText = uuids?.joinToString {
+            it.toString()
+        } ?: "NO UUID RETURNED"
+
+        android.util.Log.d(
+            "CHATTY_UUID",
+            "Device: ${device.name}, UUIDs: $uuidText"
+        )
+
+        val foundChatty = uuids?.any {
             it.toString().equals(
                 btUuid.toString(),
                 ignoreCase = true
             )
-        }
+        } == true
 
         if (foundChatty) {
             if (discoveredChattyDevices.none {
-        it.address == device.address
-    }) {
-    discoveredChattyDevices.add(device)
-}
+                    it.address == device.address
+                }) {
+                discoveredChattyDevices.add(device)
+            }
+
             runOnUiThread {
-            val rssi = deviceRssiMap[device.address]
-
-if (rssi != null) {
-    val dist = estimateDistanceMeters(rssi)
-
-    Toast.makeText(
-        this@MainActivity,
-        "Chatty found! Approx distance: ${dist}m",
-        Toast.LENGTH_SHORT
-    ).show()
-}
+                Toast.makeText(
+                    this@MainActivity,
+                    "Chatty UUID matched!",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            runOnUiThread {
+                Toast.makeText(
+                    this@MainActivity,
+                    "UUID received but Chatty UUID not matched",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
 }
+
             
 if (intent?.action == BluetoothDevice.ACTION_FOUND) {
     val device: BluetoothDevice? =
