@@ -326,6 +326,19 @@ if (intent?.action == BluetoothDevice.ACTION_FOUND) {
     ).toInt()
 
     if (device != null) {
+        val testName = try {
+    device.name ?: "Unknown Device"
+} catch (_: SecurityException) {
+    "Permission Error"
+}
+
+runOnUiThread {
+    Toast.makeText(
+        this@MainActivity,
+        "Bluetooth Found: $testName",
+        Toast.LENGTH_SHORT
+    ).show()
+}
         if (rssi != Short.MIN_VALUE.toInt()) {
             deviceRssiMap[device.address] = rssi
         }
