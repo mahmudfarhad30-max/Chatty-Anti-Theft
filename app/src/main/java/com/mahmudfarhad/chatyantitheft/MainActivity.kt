@@ -384,7 +384,8 @@ if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
         showDiscoveredChattyDevicesDialog()
     }, 15000)
 }
-
+    }    
+  }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
