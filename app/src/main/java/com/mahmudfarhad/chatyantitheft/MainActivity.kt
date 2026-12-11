@@ -883,6 +883,7 @@ private fun showDiscoveredChattyDevicesDialog() {
     } else {
         enableBluetoothLauncher.launch(
             Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+        
         )
     }
 }
