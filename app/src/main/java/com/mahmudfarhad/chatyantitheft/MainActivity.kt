@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity() {
     private var listeningBluetooth = false
     private var scanReceiverRegistered = false
     private val discoveredChattyDevices = mutableListOf<BluetoothDevice>()
+    private val scannedBluetoothDevices = mutableMapOf<String, BluetoothDevice>()
     private val deviceRssiMap = mutableMapOf<String, Int>()
     private val remoteSessionDurationMs = 10 * 60 * 1000L
     private var savedRemoteEmail: String? = null
@@ -324,8 +325,9 @@ if (intent?.action == BluetoothDevice.ACTION_UUID) {
     }
 }
 
-            
+        
 if (intent?.action == BluetoothDevice.ACTION_FOUND) {
+
     val device: BluetoothDevice? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(
@@ -343,49 +345,46 @@ if (intent?.action == BluetoothDevice.ACTION_FOUND) {
     ).toInt()
 
     if (device != null) {
-        val testName = try {
-    device.name ?: "Unknown Device"
-} catch (_: SecurityException) {
-    "Permission Error"
-}
+        scannedBluetoothDevices[device.address] = device
 
-runOnUiThread {
-    Toast.makeText(
-        this@MainActivity,
-        "Bluetooth Found: $testName",
-        Toast.LENGTH_SHORT
-    ).show()
-}
         if (rssi != Short.MIN_VALUE.toInt()) {
             deviceRssiMap[device.address] = rssi
         }
-
-        try {
-            device.fetchUuidsWithSdp()
-        } catch (_: SecurityException) {
-        }
     }
 }
-
-        
+    
 if (intent?.action == BluetoothAdapter.ACTION_DISCOVERY_FINISHED) {
 
     Toast.makeText(
         this@MainActivity,
-        "Bluetooth scan finished. Checking Chatty devices...",
+        "Checking Chatty UUIDs...",
         Toast.LENGTH_SHORT
     ).show()
+
+    for (device in scannedBluetoothDevices.values) {
+        try {
+            val started = device.fetchUuidsWithSdp()
+
+            android.util.Log.d(
+                "CHATTY_UUID",
+                "UUID request for ${device.address}: $started"
+            )
+
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "CHATTY_UUID",
+                "UUID request failed: ${e.message}"
+            )
+        }
+    }
 
     android.os.Handler(
         android.os.Looper.getMainLooper()
     ).postDelayed({
-
         showDiscoveredChattyDevicesDialog()
+    }, 15000)
+}
 
-       }, 10000)
-     }
-   }
- }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -732,7 +731,8 @@ private fun sendBluetoothAlarm(device: BluetoothDevice, password: String) {
     }
 
     discoveredChattyDevices.clear()
-    deviceRssiMap.clear()
+           scannedBluetoothDevices.clear()
+           deviceRssiMap.clear()
     try {
         if (!scanReceiverRegistered) {
            val filter = IntentFilter().apply {
