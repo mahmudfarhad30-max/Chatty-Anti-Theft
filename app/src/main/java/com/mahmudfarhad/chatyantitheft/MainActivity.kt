@@ -314,10 +314,11 @@ if (intent?.action == BluetoothDevice.ACTION_UUID) {
         } else {
             runOnUiThread {
                 Toast.makeText(
-                    this@MainActivity,
-                    "UUID received but Chatty UUID not matched",
-                    Toast.LENGTH_LONG
-                ).show()
+                this@MainActivity,
+                "UUIDs: $uuidText",
+                Toast.LENGTH_LONG
+               ).show()
+
             }
         }
     }
