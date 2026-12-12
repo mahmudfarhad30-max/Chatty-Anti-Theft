@@ -45,6 +45,8 @@ import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.util.UUID
 import kotlin.concurrent.thread
 import kotlin.math.pow
