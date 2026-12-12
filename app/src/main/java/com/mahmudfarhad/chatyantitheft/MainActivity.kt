@@ -247,6 +247,7 @@ private fun requestRequiredPermissionsOnStart() {
     private val bluetoothPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
             showBluetoothPanel()
+            startBluetoothAlarmServer()
         }
 
         private val enableBluetoothLauncher =
